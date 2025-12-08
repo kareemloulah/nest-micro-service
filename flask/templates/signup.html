@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Sign Up{% endblock %}
+{% block content %}
+
+<h1>Create Your Account</h1>
+
+<p style="color:#6b7280; margin-bottom: 1rem;">Base URL: {{ base_url }}</p>
+
+<form method="POST">
+    <div class="form-group">
+        <label>First Name:</label>
+        <input type="text" name="firstName" required>
+    </div>
+
+    <div class="form-group">
+        <label>Last Name:</label>
+        <input type="text" name="lastName" required>
+    </div>
+
+    <div class="form-group">
+        <label>Email:</label>
+        <input type="email" name="email" required placeholder="user@example.com">
+    </div>
+
+    <div class="form-group">
+        <label>Password:</label>
+        <input type="password" name="password" required minlength="8">
+    </div>
+
+    <button type="submit">Create Account</button>
+</form>
+
+<p style="margin-top: 1rem;">
+    Already have an account? <a href="/login">Login</a>
+</p>
+
+{% endblock %}

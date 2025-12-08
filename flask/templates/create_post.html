@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Create Post{% endblock %}
+{% block content %}
+
+<h1>✍️ Create New Post</h1>
+
+<form method="POST">
+    <div class="form-group">
+        <label>Title:</label>
+        <input type="text" name="title" required maxlength="255">
+    </div>
+
+    <div class="form-group">
+        <label>Content:</label>
+        <textarea name="content" rows="8" required placeholder="Write your post..."></textarea>
+    </div>
+
+    <button type="submit">Publish Post</button>
+    <a href="/posts" style="margin-left:1rem">Cancel</a>
+</form>
+
+{% endblock %}

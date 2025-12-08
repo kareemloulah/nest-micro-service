@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Posts{% endblock %}
+{% block content %}
+
+<h1>📝 Your Posts</h1>
+
+<a href="/posts/create" class="btn">+ Create New Post</a>
+
+<p style="margin-top: 1.5rem; color: #4b5563; font-size: 0.95rem;">
+    Logged in as <strong>{{ session.user.email }}</strong>
+</p>
+
+{% if posts %}
+    {% for post in posts %}
+        <div class="post">
+            <h3>{{ post.title }}</h3>
+            <p>{{ post.content[:200] }}{% if post.content|length > 200 %}...{% endif %}</p>
+            <small>Created: {{ post.createdAt }}</small>
+        </div>
+    {% endfor %}
+{% else %}
+    <p>No posts yet. <a href="/posts/create">Create your first post!</a></p>
+{% endif %}
+
+{% endblock %}
