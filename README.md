@@ -10,24 +10,38 @@ A scalable microservices system built with **NestJS**, **gRPC**, **PostgreSQL**,
 ---
 
 ## 🏗️ Architecture Overview
-
 ```mermaid
+
 graph TB
-    FlaskClient[Flask Client App<br/>Port: 5000] --> Kong[Kong API Gateway<br/>Port: 8000]
 
-    Kong --> Auth[Auth Service<br/>9001]
-    Kong --> Post[Post Service<br/>9002]
 
-    Auth --> PostgreSQL[(PostgreSQL<br/>5432)]
+    Client[Flask Applications] --> Kong[Kong API Gateway<br/>Port: 8000]
+
+
+    Kong --> Auth[Auth Service<br/>Port: 9001]
+
+
+    Kong --> Post[Post Service<br/>Port: 9002]
+
+
+    Auth --> PostgreSQL[(PostgreSQL<br/>Port: 5432)]
+
+
+
     Post --> PostgreSQL
 
-    Auth --> Redis[(Redis<br/>6379)]
+
+    Auth --> Redis[(Redis<br/>Port: 6379)]
+
+
     Post --> Redis
 
-    Auth -.->|gRPC| Post
-    Post -.->|gRPC| Auth
-```
 
+    Auth -.->|gRPC| Post
+
+    Post -.->|gRPC| Auth
+
+```
 ---
 
 ## 🚀 Features
