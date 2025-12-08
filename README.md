@@ -15,7 +15,7 @@ A scalable microservices system built with **NestJS**, **gRPC**, **PostgreSQL**,
 graph TB
 
 
-    Client[Flask Applications] --> Kong[Kong API Gateway<br/>Port: 8000]
+    Client[Flask Client Application] --> Kong[Kong API Gateway<br/>Port: 8000]
 
 
     Kong --> Auth[Auth Service<br/>Port: 9001]
