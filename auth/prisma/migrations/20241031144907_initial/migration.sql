@@ -39,32 +39,4 @@ VALUES
     NOW(),
     NOW(),
     NULL
-),
-(
-    '22222222-2222-2222-2222-222222222222',
-    'user@example.com',
-    '$2b$12$GVNStz0byA9yWRqIHRzmiOdsb5Pqz4k.rilMxuULljgSuy9mu3DSi',  -- "IY0z7KYxweGC"
-    'Normal',
-    'User',
-    'user_avatar.png',
-    true,
-    '+10000000002',
-    'USER',
-    NOW(),
-    NOW(),
-    NULL
-),
-(
-    '33333333-3333-3333-3333-333333333333',
-    'jane.doe@example.com',
-    '$2b$12$GVNStz0byA9yWRqIHRzmiOdsb5Pqz4k.rilMxuULljgSuy9mu3DSi',  -- "IY0z7KYxweGC"
-    'Jane',
-    'Doe',
-    NULL,
-    false,
-    '+10000000003',
-    'USER',
-    NOW(),
-    NOW(),
-    NULL
 );

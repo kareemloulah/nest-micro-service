@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-svc
+  namespace: blog-app
+  labels:
+    app: blog-post
+spec:
+  type: ClusterIP
+  ports:
+    - name: auth-port
+      port: 9001
+      targetPort: 9001
+    - name: grpc-port
+      port: 50051
+      targetPort: 50051
+  selector:
+    app: blog-auth
+status: {}

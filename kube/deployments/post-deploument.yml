@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: blog-post
+  name: blog-post
+  namespace: blog-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blog-post
+  strategy: {}
+  template:
+    metadata:
+      labels:
+        app: blog-post
+    spec:
+      containers:
+      - image: loulah/blog-post:v1
+        name: blog-post
+        ports:
+        - containerPort: 9002
+        - containerPort: 50052
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        envFrom:
+        - configMapRef:
+            name: post-api-conf
+        command: 
+          - sh
+          - -c
+          - |
+            until nc -zv postgress-svc.blog-app.svc.cluster.local 5432; do
+              echo "Waiting for Postgres..."
+              sleep 2
+            done
+            echo "Postgres ready. Starting post service..."
+            yarn prisma migrate deploy
+            yarn start
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 9002
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet: 
+            path: /health
+            port: 9002
+          initialDelaySeconds: 10
+          periodSeconds: 5
+
+        
+status: {}

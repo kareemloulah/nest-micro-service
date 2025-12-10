@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: blog-auth
+  name: blog-auth
+  namespace: blog-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blog-auth
+  strategy: {}
+  template:
+    metadata:
+      labels:
+        app: blog-auth
+    spec:
+      containers:
+      - image: loulah/blog-auth:v1
+        name: blog-auth
+        ports:
+        - containerPort: 9001
+        - containerPort: 50051
+        resources:
+          requests:
+            memory: "1Gi"
+          limits:
+            memory: "2Gi"
+        envFrom:
+        - configMapRef:
+            name: auth-api-conf
+        command: 
+          - sh
+          - -c
+          - |
+            until nc -zv postgress-svc.blog-app.svc.cluster.local 5432; do
+              echo "Waiting for Postgres..."
+              sleep 2
+            done
+            echo "Postgres ready. Starting auth service..."
+            yarn prisma migrate deploy
+            yarn start
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 9001
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet: 
+            httpGet:
+            path: /health
+            port: 9001
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      
+        
+status: {}

@@ -1,0 +1,9 @@
+apiVersion:  v1
+kind:  ConfigMap
+metadata: 
+  name:  client-api-conf
+  namespace:  blog-app
+data: 
+  API_BASE: http://kong-svc.blog-app.svc.cluster.local:8000
+  FLASK_SECRET_KEY: EAJYjNJUnRGJ6uq1YfGw4NG1pd1z102J
+

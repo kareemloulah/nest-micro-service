@@ -1,0 +1,9 @@
+apiVersion:  v1
+kind:  ConfigMap
+metadata: 
+  name:  postgres-config
+  namespace:  blog-app
+data:  
+  POSTGRES_USER: "admin"
+  POSTGRES_PASSWORD: "master123"
+  POSTGRES_DB: "postgres"
