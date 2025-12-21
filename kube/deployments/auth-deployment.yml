@@ -22,6 +22,7 @@ spec:
         ports:
         - containerPort: 9001
         - containerPort: 50051
+        imagePullPolicy: IfNotPresent
         resources:
           requests:
             memory: "1Gi"

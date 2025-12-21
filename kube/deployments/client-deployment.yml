@@ -19,6 +19,7 @@ spec:
       containers:
       - image: loulah/blog-client:v1
         name: blog-client
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 5000
         resources:

@@ -15,9 +15,18 @@ spec:
       labels:
         app: postgress-ss
     spec:
+      initContainers:
+        - name: init-postgres-data
+          image: busybox
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "chown -R 999:999 /var/lib/postgresql/data && rm -rf /var/lib/postgresql/data/*"]
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
       containers:
         - name: postgres
           image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
           envFrom:
@@ -49,8 +58,23 @@ spec:
     - metadata:
         name: postgres-data
       spec:
+        storageClassName: ebs-gp3
         accessModes:
           - ReadWriteOnce
         resources:
           requests:
             storage: 10Gi
+
+# resource class for ebs
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ebs-gp3
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  type: gp3
+reclaimPolicy: Delete
+
+# resource claim tmplate

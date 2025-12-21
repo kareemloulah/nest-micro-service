@@ -17,6 +17,7 @@ spec:
       containers:
         - name: redis
           image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
             
           command:
             ["redis-server",
@@ -53,6 +54,7 @@ spec:
     - metadata:
         name: redis-data
       spec:
+        storageClassName: ebs-gp3
         accessModes:
           - ReadWriteOnce
         resources:
