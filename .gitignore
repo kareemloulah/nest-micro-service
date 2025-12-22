@@ -71,6 +71,8 @@ helm/
 
 # Redis dump
 dump.rdb
+# terraform files
+
 .terraform.tfstate.backup
 .terraform.tfstate
 .terraform.lock.hcl

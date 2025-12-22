@@ -11,36 +11,96 @@ A scalable microservices system built with **NestJS**, **gRPC**, **PostgreSQL**,
 
 ## 🏗️ Architecture Overview
 ```mermaid
-
 graph TB
+    subgraph Cloud[AWS Cloud / EKS Cluster]
+        style Cloud fill:#fafbfc,stroke:#999,stroke-width:2px
 
+        subgraph IngressLayer[Ingress & Routing]
+            direction TB
+            ELB[AWS Load Balancer] -->|HTTP/80| CLIENT_SVC[Service: LoadBalancer]
+            CLIENT_SVC -->|Traffic| FLASK[Flask Client<br/>Python Pod]
+        end
 
-    Client[Flask Client Application] --> Kong[Kong API Gateway<br/>Port: 8000]
+        subgraph Apps[Microservices Layer]
+            direction TB
+            FLASK -->|Internal HTTP| KONG[Kong API Gateway<br/>Pod]
+            
+            KONG -->|/auth| AUTH[Auth Service<br/>NestJS Pod]
+            KONG -->|/post| POST[Post Service<br/>NestJS Pod]
+            
+            AUTH <-->|gRPC: 50051/50052| POST
+        end
 
+        subgraph Data[Data Persistence Layer]
+            direction TB
+            
+            subgraph RedisHA[Redis HA]
+                REDIS[(Redis<br/>StatefulSet)]
+            end
+            
+            subgraph PostgresHA[PostgreSQL Cluster]
+                DB_W{Writer Service<br/>postgres-primary}
+                DB_R{Reader Service<br/>postgres-read}
+                
+                DB_0[(Pod-0<br/>Primary)]
+                DB_1[(Pod-1<br/>Replica)]
+                DB_2[(Pod-2<br/>Replica)]
+                
+                DB_W -->|Writes| DB_0
+                DB_R -->|Reads| DB_0
+                DB_R -->|Reads| DB_1
+                DB_R -->|Reads| DB_2
+                
+                DB_0 -->|WAL Streaming| DB_1
+                DB_0 -->|WAL Streaming| DB_2
+            end
+        end
 
-    Kong --> Auth[Auth Service<br/>Port: 9001]
+        AUTH --> REDIS
+        POST --> REDIS
+        
+        AUTH --> DB_W
+        AUTH --> DB_R
+        POST --> DB_W
+        POST --> DB_R
+    end
+```
 
+## 💾 Database High Availability Architecture
 
-    Kong --> Post[Post Service<br/>Port: 9002]
+The system implements a production-grade **PostgreSQL Streaming Replication** setup on Kubernetes.
 
+```mermaid
+graph LR
+    subgraph K8s_Services[K8s Service Layer]
+        WP[postgres-primary<br/>Target: pod-0]
+        RP[postgres-read<br/>Target: all pods]
+    end
 
-    Auth --> PostgreSQL[(PostgreSQL<br/>Port: 5432)]
+    subgraph StatefulSet[StatefulSet: postgress-ss]
+        direction TB
+        
+        P0[Pod-0: PRIMARY<br/>Read-Write]
+        P1[Pod-1: REPLICA<br/>Read-Only]
+        P2[Pod-2: REPLICA<br/>Read-Only]
+        
+        P0 -->|Streaming Replication| P1
+        P0 -->|Streaming Replication| P2
+    end
 
+    subgraph Storage[AWS EBS / PVs]
+        V0[PVC-0<br/>ebs-gp3] --- P0
+        V1[PVC-1<br/>ebs-gp3] --- P1
+        V2[PVC-2<br/>ebs-gp3] --- P2
+    end
 
-
-    Post --> PostgreSQL
-
-
-    Auth --> Redis[(Redis<br/>Port: 6379)]
-
-
-    Post --> Redis
-
-
-    Auth -.->|gRPC| Post
-
-    Post -.->|gRPC| Auth
-
+    App[Microservices] -->|Writes| WP
+    WP --> P0
+    
+    App -->|Reads| RP
+    RP -.->|Load Balance| P0
+    RP -.->|Load Balance| P1
+    RP -.->|Load Balance| P2
 ```
 ---
 

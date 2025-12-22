@@ -6,7 +6,7 @@ metadata:
   namespace: blog-app
 spec:
   serviceName: postgress-svc
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: postgress-ss
@@ -16,25 +16,156 @@ spec:
         app: postgress-ss
     spec:
       initContainers:
-        - name: init-postgres-data
-          image: busybox
-          imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "chown -R 999:999 /var/lib/postgresql/data && rm -rf /var/lib/postgresql/data/*"]
-          volumeMounts:
-            - name: postgres-data
-              mountPath: /var/lib/postgresql/data
+      - name: init-postgres-permissions
+        image: busybox
+        command:
+          - sh
+          - "-c"
+          - |
+            # Only change ownership, DON'T delete data
+            chown -R 999:999 /var/lib/postgresql/data
+            
+            # Create archive directory if it doesn't exist
+            mkdir -p /var/lib/postgresql/data/archive
+            chown -R 999:999 /var/lib/postgresql/data/archive
+        volumeMounts:
+          - name: postgres-data
+            mountPath: /var/lib/postgresql/data
+      
+      # Clone data from primary for replica pods
+      - name: clone-postgres
+        image: postgres:15-alpine
+        command:
+          - bash
+          - "-c"
+          - |
+            set -ex
+            # Get pod ordinal
+            [[ $(hostname) =~ -([0-9]+)$ ]] || exit 1
+            ordinal=${BASH_REMATCH[1]}
+            
+            # Skip clone for the first pod (primary)
+            if [[ $ordinal -eq 0 ]]; then
+              echo "Primary pod - skipping clone"
+              exit 0
+            fi
+            
+            # Wait for primary to be ready
+            echo "Waiting for primary to be ready..."
+            until PGPASSWORD=master123 pg_isready -h postgress-ss-0.postgress-svc -U admin; do
+              echo "Primary not ready yet, waiting..."
+              sleep 2
+            done
+            
+            # Check if data already exists (skip if already initialized)
+            if [ -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+              echo "Data directory already initialized, skipping clone"
+              exit 0
+            fi
+            
+            # Create pgdata subdirectory
+            mkdir -p /var/lib/postgresql/data/pgdata
+            
+            # Clone from primary using pg_basebackup
+            echo "Cloning data from primary..."
+            PGPASSWORD=master123 pg_basebackup \
+              -h postgress-ss-0.postgress-svc \
+              -U replication \
+              -D /var/lib/postgresql/data/pgdata \
+              -Fp -Xs -P -R
+            
+            echo "Clone completed successfully"
+        envFrom:
+          - configMapRef:
+              name: postgres-config
+        volumeMounts:
+          - name: postgres-data
+            mountPath: /var/lib/postgresql/data
       containers:
         - name: postgres
           image: postgres:15-alpine
-          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
-          envFrom:
-            - configMapRef:
-                name: postgres-config
+              name: postgres
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: POSTGRES_DB
+          command:
+            - bash
+            - "-c"
+            - |
+              set -ex
+              [[ $(hostname) =~ -([0-9]+)$ ]] || exit 1
+              ordinal=${BASH_REMATCH[1]}
+              
+              # Define PGDATA location
+              export PGDATA=/var/lib/postgresql/data/pgdata
+              
+              # For primary: setup replication configs on first init
+              if [[ $ordinal -eq 0 ]] && [ ! -f "$PGDATA/PG_VERSION" ]; then
+                echo "Primary first initialization - setting up replication configs"
+                mkdir -p /docker-entrypoint-initdb.d/
+                
+                # Create init script to apply replication settings
+                cat > /docker-entrypoint-initdb.d/01-setup-replication.sh <<'EOFSCRIPT'
+              #!/bin/bash
+              set -e
+              echo "Applying replication configuration..."
+              
+              # Append replication settings to postgresql.conf
+              cat >> ${PGDATA}/postgresql.conf <<'EOFCONF'
+              # Replication settings
+              wal_level = replica
+              max_wal_senders = 10
+              max_replication_slots = 10
+              hot_standby = on
+              archive_mode = on
+              archive_command = 'cp %p /var/lib/postgresql/data/archive/%f'
+              EOFCONF
+              
+              # Replace pg_hba.conf with replication-enabled version
+              cat > ${PGDATA}/pg_hba.conf <<'EOFHBA'
+              # TYPE  DATABASE        USER            ADDRESS                 METHOD
+              local   all             all                                     trust
+              host    all             all             0.0.0.0/0               md5
+              host    replication     replication     0.0.0.0/0               md5
+              EOFHBA
+              
+              echo "Replication configuration applied successfully"
+              
+              # Create replication user
+              echo "Creating replication user..."
+              psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+                CREATE USER replication WITH REPLICATION PASSWORD 'master123';
+              EOSQL
+              echo "Replication user created successfully"
+              EOFSCRIPT
+              
+                chmod +x /docker-entrypoint-initdb.d/01-setup-replication.sh
+              fi
+              
+              # Start PostgreSQL normally
+              exec docker-entrypoint.sh postgres
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: replication-config
+              mountPath: /config
           # Liveness probe
           livenessProbe:
             exec:
@@ -53,6 +184,10 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 5
 
+      volumes:
+        - name: replication-config
+          configMap:
+            name: postgres-replication-config
   # Persistent storage per replica
   volumeClaimTemplates:
     - metadata:
@@ -65,7 +200,7 @@ spec:
           requests:
             storage: 10Gi
 
-# resource class for ebs
+# storage class for ebs
 ---
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
@@ -76,5 +211,3 @@ volumeBindingMode: WaitForFirstConsumer
 parameters:
   type: gp3
 reclaimPolicy: Delete
-
-# resource claim tmplate

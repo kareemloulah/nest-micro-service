@@ -1,0 +1,37 @@
+# Service for WRITE operations - routes only to the primary pod
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-primary
+  namespace: blog-app
+  labels:
+    app: postgress-ss
+spec:
+  selector:
+    app: postgress-ss
+    # This will select the first pod (primary)
+    statefulset.kubernetes.io/pod-name: postgress-ss-0
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+  type: ClusterIP
+
+---
+# Service for READ operations - load balances across all pods
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-read
+  namespace: blog-app
+  labels:
+    app: postgress-ss
+spec:
+  selector:
+    app: postgress-ss
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+  type: ClusterIP
+  sessionAffinity: ClientIP  # Optional: stick sessions to same pod
