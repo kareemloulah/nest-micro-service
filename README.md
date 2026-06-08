@@ -1,6 +1,3 @@
-Here is a **cleaned, simplified version** of the README with **Flask added as a client** in the architecture.
-I kept everything concise, clear, and production-ready.
-
 ---
 
 # NestJS Microservices Architecture
